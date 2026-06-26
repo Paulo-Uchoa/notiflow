@@ -1,0 +1,48 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: notiflow-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  db:
+    image: postgres:16-alpine
+    container_name: notiflow-db
+    environment:
+      POSTGRES_DB: notiflow
+      POSTGRES_USER: notiflow
+      POSTGRES_PASSWORD: notiflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notiflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    container_name: notiflow-app
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/notiflow
+      DB_USERNAME: notiflow
+      DB_PASSWORD: notiflow
+      RABBITMQ_ADDRESSES: amqp://guest:guest@rabbitmq:5672
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:
